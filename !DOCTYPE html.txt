@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hy Chatbot</title>
+    <style>
+        /* Cố định phông chữ Times New Roman và màu sắc chủ đạo */
+        * {
+            font-family: 'Times New Roman', Times, serif !important;
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        :root {
+            --primary-color: #800000; /* Maroon/Đỏ sẫm */
+            --bg-color: #fff5f5;
+            --text-color: #333;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow-x: hidden;
+        }
+
+        /* Giao diện Màn hình Sảnh (Lobby) */
+        #lobby-screen {
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        h1 { color: var(--primary-color); margin: 0; }
+
+        /* Bộ lọc Hashtag tinh gọn */
+        .filter-bar {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            white-space: nowrap;
+        }
+
+        .filter-tag {
+            padding: 8px 15px;
+            border: 1px solid var(--primary-color);
+            border-radius: 20px;
+            cursor: pointer;
+            color: var(--primary-color);
+        }
+
+        .filter-tag.active {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        /* Danh sách nhân vật */
+        .char-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 15px;
+            margin-bottom: 40px;
+        }
+
+        .char-card {
+            background: white;
+            border-radius: 15px;
+            padding: 10px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            cursor: pointer;
+            position: relative;
+        }
+
+        .char-card img {
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+            border-radius: 10px;
+            margin-bottom: 8px;
+        }
+
+        .char-name { font-weight: bold; color: var(--primary-color); }
+        .char-stats { font-size: 0.8rem; color: #666; margin-top: 5px; }
+
+        /* Hồ sơ cá nhân tại Lobby */
+        .profile-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 30px;
+            border: 2px solid var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .profile-img {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        /* Màn hình Chat */
+        #chat-screen {
+            display: none;
+            height: 100vh;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            background: var(--primary-color);
+            color: white;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .back-btn { cursor: pointer; font-size: 1.2rem; }
+
+        #chat-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            background: #fff;
+        }
+
+        .chat-input-area {
+            padding: 15px;
+            display: flex;
+            gap: 10px;
+            background: var(--bg-color);
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        /* Quyền Admin */
+        .admin-controls {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            background: #eee;
+            border-radius: 10px;
+        }
+
+        .hidden { display: none !important; }
+
+        @media (max-width: 600px) {
+            .char-grid { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- MÀN HÌNH LOBBY -->
+<div id="lobby-screen">
+    <div class="header">
+        <h1>Hy Chatbot</h1>
+        <button id="add-char-btn" class="hidden" onclick="showAddModal()" style="background: var(--primary-color); color: white; border: none; padding: 10px 15px; border-radius: 5px;">+ Thêm nhân vật</button>
+    </div>
+
+    <div class="filter-bar">
+        <div class="filter-tag active" onclick="filterChars('tất cả')">#tất_cả</div>
+        <div class="filter-tag" onclick="filterChars('ngọt')">#ngọt</div>
+        <div class="filter-tag" onclick="filterChars('ngược')">#ngược</div>
+        <div class="filter-tag" onclick="filterChars('hiện đại')">#hiện_đại</div>
+        <div class="filter-tag" onclick="filterChars('cổ đại')">#cổ_đại</div>
+    </div>
+
+    <div id="char-list" class="char-grid">
+        <!-- Nhân vật sẽ hiện ở đây -->
+    </div>
+
+    <!-- HỒ SƠ CỦA TÔI -->
+    <div class="profile-card">
+        <img src="https://via.placeholder.com/60" id="my-avatar" class="profile-img">
+        <div style="flex:1">
+            <div id="my-name" style="font-weight:bold; font-size:1.1rem;">Nhược Hy</div>
+            <div style="font-size:0.8rem; color: #666;">nguyenxuanthanh10021959@gmail.com</div>
+        </div>
+        <button onclick="toggleAdminPrompt()" style="background:none; border:none; color:var(--primary-color); cursor:pointer;">👁️ Admin</button>
+    </div>
+
+    <div id="admin-input-zone" style="display:none; margin-top:10px;">
+        <input type="password" id="admin-code" placeholder="Nhập mã 9999...">
+        <button onclick="checkAdmin()" style="background:var(--primary-color); color:white; border:none; padding:5px 10px;">Xác nhận</button>
+    </div>
+</div>
+
+<!-- MÀN HÌNH CHAT -->
+<div id="chat-screen">
+    <div class="chat-header">
+        <span class="back-btn" onclick="showLobby()">❮ Quay lại</span>
+        <span id="chatting-with">Nhân vật</span>
+    </div>
+    <div id="chat-box"></div>
+    <div class="chat-input-area">
+        <input type="text" id="user-input" placeholder="Nhập tin nhắn...">
+        <button onclick="sendMessage()" style="background:var(--primary-color); color:white; border:none; padding:10px 20px; border-radius:5px;">Gửi</button>
+    </div>
+</div>
+
+<script>
+    let characters = JSON.parse(localStorage.getItem('hy_characters')) || [];
+    let isAdmin = false;
+    let currentChatChar = null;
+
+    // Khởi tạo dữ liệu mẫu nếu trống
+    if (characters.length === 0) {
+        characters = [
+            { id: 1, name: 'Eleanor Vance', tags: ['ngược', 'hiện đại'], chatCount: 0, img: 'https://via.placeholder.com/150' },
+            { id: 2, name: 'Nhiếp Giang Hà', tags: ['ngọt', 'cổ đại'], chatCount: 0, img: 'https://via.placeholder.com/150' }
+        ];
+        localStorage.setItem('hy_characters', JSON.stringify(characters));
+    }
+
+    function renderCharacters(filter = 'tất cả') {
+        const list = document.getElementById('char-list');
+        list.innerHTML = '';
+        
+        characters.forEach(char => {
+            if (filter === 'tất cả' || char.tags.includes(filter)) {
+                const card = document.createElement('div');
+                card.className = 'char-card';
+                card.innerHTML = `
+                    <img src="${char.img}">
+                    <div class="char-name">${char.name}</div>
+                    <div style="font-size:0.7rem; color:var(--primary-color)">${char.tags.map(t => '#'+t).join(' ')}</div>
+                    <div class="char-stats">💬 ${char.chatCount} lượt chat</div>
+                    ${isAdmin ? `<button onclick="deleteChar(${char.id})" style="color:red; font-size:0.7rem; border:none; background:none;">[Xóa]</button>` : ''}
+                `;
+                card.onclick = (e) => {
+                    if(e.target.tagName !== 'BUTTON') startChat(char);
+                };
+                list.appendChild(card);
+            }
+        });
+    }
+
+    function startChat(char) {
+        currentChatChar = char;
+        document.getElementById('lobby-screen').style.display = 'none';
+        document.getElementById('chat-screen').style.display = 'flex';
+        document.getElementById('chatting-with').innerText = char.name;
+        document.getElementById('chat-box').innerHTML = `<div style="text-align:center; color:#999; font-size:0.8rem;">Đang bắt đầu cuộc hội thoại với ${char.name}...</div>`;
+    }
+
+    function sendMessage() {
+        const input = document.getElementById('user-input');
+        if (!input.value.trim()) return;
+        
+        const box = document.getElementById('chat-box');
+        box.innerHTML += `<div style="text-align:right; margin:10px 0;"><b>Bạn:</b> ${input.value}</div>`;
+        
+        // Tăng số lượt chat
+        const charIndex = characters.findIndex(c => c.id === currentChatChar.id);
+        characters[charIndex].chatCount++;
+        localStorage.setItem('hy_characters', JSON.stringify(characters));
+        
+        input.value = '';
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function showLobby() {
+        document.getElementById('chat-screen').style.display = 'none';
+        document.getElementById('lobby-screen').style.display = 'block';
+        renderCharacters();
+    }
+
+    function toggleAdminPrompt() {
+        const zone = document.getElementById('admin-input-zone');
+        zone.style.display = zone.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function checkAdmin() {
+        const code = document.getElementById('admin-code').value;
+        if (code === '9999') {
+            isAdmin = true;
+            document.getElementById('add-char-btn').classList.remove('hidden');
+            alert('Đã mở quyền Admin!');
+            renderCharacters();
+        } else {
+            alert('Mã sai!');
+        }
+    }
+
+    function filterChars(tag) {
+        document.querySelectorAll('.filter-tag').forEach(el => el.classList.remove('active'));
+        event.target.classList.add('active');
+        renderCharacters(tag);
+    }
+
+    // Tải danh sách lúc đầu
+    renderCharacters();
+</script>
+</body>
+</html>
